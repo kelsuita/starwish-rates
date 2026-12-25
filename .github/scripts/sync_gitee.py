@@ -8,11 +8,13 @@
 - GITEE_PATH    可选，Gitee 仓库内的目标路径，默认 `rates.json`。
 
 未配置 GITEE_TOKEN 或仍是占位仓库名时，只打印提示并正常退出（不阻塞工作流）。
+Gitee 侧内容与本地一致时不产生提交；只有内容不同才新建/更新文件。
 """
 
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 import os
 import sys
@@ -90,13 +92,15 @@ def main() -> int:
     except OSError as exc:
         log(f"读取 {RATES_PATH} 失败: {exc}")
         return 1
-    content_b64 = base64.b64encode(raw_content).decode("ascii")
+    # 统一成 LF，避免 Windows 工作区（CRLF）与仓库内容（LF）被误判为不一致
+    normalized = raw_content.replace(b"\r\n", b"\n")
+    content_b64 = base64.b64encode(normalized).decode("ascii")
 
     encoded_path = urllib.parse.quote(path, safe="/")
     file_api = f"{GITEE_API}/repos/{urllib.parse.quote(owner, safe='')}/{urllib.parse.quote(repo_name, safe='')}/contents/{encoded_path}"
     meta_url = f"{file_api}?{urllib.parse.urlencode({'ref': branch})}"
 
-    # 1) 查询目标文件是否已存在，存在则需要带 sha 做更新
+    # 1) 查询目标文件是否已存在；已存在时拿到 sha，并比对内容是否已一致
     status, body = api_request("GET", meta_url, token)
     sha: str | None = None
     if status == 200:
@@ -109,6 +113,15 @@ def main() -> int:
         else:
             log(f"Gitee 返回了意外的文件信息，跳过同步: {body[:200]}")
             return 1
+        remote_b64 = meta.get("content")
+        if isinstance(remote_b64, str):
+            try:
+                remote_content = base64.b64decode(remote_b64).replace(b"\r\n", b"\n")
+                if remote_content == normalized:
+                    log("Gitee 侧 rates.json 与本地一致，无需同步。")
+                    return 0
+            except (ValueError, binascii.Error):
+                pass  # content 字段异常时忽略，继续走更新流程
     elif status == 404:
         sha = None  # 文件不存在，走新建
     else:

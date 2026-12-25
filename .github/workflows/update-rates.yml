@@ -14,9 +14,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # ===== Gitee 同步配置（按需修改）=====
-  # 目标 Gitee 仓库：`owner/repo`。保持占位值或未配置 GITEE_TOKEN 时会自动跳过同步
-  GITEE_REPO: your-gitee-name/starwish-rates
+  # ===== Gitee 同步配置 =====
+  # 目标 Gitee 仓库：`owner/repo`；未配置 GITEE_TOKEN 或仍为占位值时会自动跳过同步
+  GITEE_REPO: kelsuita/starwish-rates
   GITEE_BRANCH: master
   GITEE_PATH: rates.json
 
@@ -43,11 +43,9 @@ jobs:
         run: python fetch_rates.py
 
       - name: Commit and push rates.json if changed
-        id: commit
         run: |
           if [ -z "$(git status --porcelain -- rates.json)" ]; then
             echo "rates.json 没有变化，跳过提交。"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -55,11 +53,9 @@ jobs:
           git add rates.json
           git commit -m "chore: update Mastercard rates [skip ci]"
           git push
-          echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Sync rates.json to Gitee
-        # 仅在 rates.json 有变化时同步；需要仓库 Secret `GITEE_TOKEN`（Gitee 私人令牌）
-        if: steps.commit.outputs.changed == 'true'
+        # 每次运行都校验并同步（内容一致时脚本自动跳过），需要仓库 Secret `GITEE_TOKEN`（Gitee 私人令牌）
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: python .github/scripts/sync_gitee.py

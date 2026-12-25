@@ -56,15 +56,15 @@ https://raw.githubusercontent.com/<你的用户名>/<仓库名>/main/rates.json
 ```
 
 - jsDelivr 加速镜像（可选）：`https://cdn.jsdelivr.net/gh/<你的用户名>/<仓库名>@main/rates.json`
-- Gitee 镜像（配置下方同步后可用，可选）：`https://gitee.com/<Gitee用户名>/<仓库名>/raw/master/rates.json`
+- Gitee 镜像（可选，当前仓库已同步）：`https://gitee.com/kelsuita/starwish-rates/raw/master/rates.json`
 
 ## 同步到 Gitee（可选）
 
-工作流最后一步通过 Gitee OpenAPI v5 把有变化的 `rates.json` 同步到 Gitee 仓库：
+工作流最后一步通过 Gitee OpenAPI v5 把 `rates.json` 同步到 Gitee 仓库，每次运行都会校验，内容一致时跳过，不会产生空提交：
 
-1. 在 Gitee 新建一个公开仓库（例如 `starwish-rates`），在 Gitee「设置 → 安全设置 → 私人令牌」生成令牌（勾选 `projects` 权限）。
-2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 添加 `GITEE_TOKEN`。
-3. 修改 `.github/workflows/update-rates.yml` 顶部 `env` 中的 `GITEE_REPO: <Gitee用户名>/<仓库名>`（可选 `GITEE_BRANCH`、`GITEE_PATH`）。
+1. 在 Gitee 新建一个公开仓库并生成私人令牌（Gitee「设置 → 安全设置 → 私人令牌」，勾选 `projects` 权限）。
+2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 添加名为 `GITEE_TOKEN` 的 Secret（值为 Gitee 令牌）。
+3. 修改 `.github/workflows/update-rates.yml` 顶部 `env` 中的 `GITEE_REPO`、`GITEE_BRANCH`、`GITEE_PATH`；本仓库当前已配置为 `GITEE_REPO: kelsuita/starwish-rates`、`GITEE_BRANCH: master`、`GITEE_PATH: rates.json`。
 4. 未配置 `GITEE_TOKEN` 或仓库仍为占位值时，同步步骤会打印提示并跳过，不影响 GitHub 侧运行。
 
 ## 文件说明
