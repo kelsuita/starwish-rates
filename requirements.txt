@@ -1,0 +1,2 @@
+# 万事达官网走 Akamai Bot Manager，需要用 curl_cffi 模拟浏览器 TLS/HTTP2 指纹
+curl_cffi>=0.7,<2

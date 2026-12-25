@@ -1,0 +1,65 @@
+name: Update Mastercard Rates
+
+on:
+  schedule:
+    # 每天 UTC 17:00 与 23:00（北京时间次日 01:00 与 07:00）
+    - cron: "0 17,23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-rates
+  cancel-in-progress: false
+
+env:
+  # ===== Gitee 同步配置（按需修改）=====
+  # 目标 Gitee 仓库：`owner/repo`。保持占位值或未配置 GITEE_TOKEN 时会自动跳过同步
+  GITEE_REPO: your-gitee-name/starwish-rates
+  GITEE_BRANCH: master
+  GITEE_PATH: rates.json
+
+jobs:
+  update-rates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        # 万事达官网由 Akamai Bot Manager 保护，纯标准库请求会 403，
+        # 因此使用 curl_cffi 模拟 Chrome 的 TLS/HTTP2 指纹
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Fetch Mastercard rates
+        run: python fetch_rates.py
+
+      - name: Commit and push rates.json if changed
+        id: commit
+        run: |
+          if [ -z "$(git status --porcelain -- rates.json)" ]; then
+            echo "rates.json 没有变化，跳过提交。"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rates.json
+          git commit -m "chore: update Mastercard rates [skip ci]"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Sync rates.json to Gitee
+        # 仅在 rates.json 有变化时同步；需要仓库 Secret `GITEE_TOKEN`（Gitee 私人令牌）
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: python .github/scripts/sync_gitee.py
